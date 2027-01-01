@@ -1,0 +1,72 @@
+﻿{
+    "manifest_version":  3,
+    "name":  "Aegisium",
+    "version":  "0.1.0",
+    "description":  "Local encrypted credential vault with exact-domain autofill, typosquat warnings, and a ClickFix/FileFix clipboard guard.",
+    "permissions":  [
+                        "nativeMessaging",
+                        "storage",
+                        "activeTab",
+                        "scripting",
+                        "declarativeNetRequest",
+                        "bookmarks",
+                        "sidePanel",
+                        "history"
+                    ],
+    "host_permissions":  [
+                             "\u003call_urls\u003e"
+                         ],
+    "background":  {
+                       "service_worker":  "background.js"
+                   },
+    "action":  {
+                   "default_title":  "Aegisium"
+               },
+    "side_panel":  {
+                       "default_path":  "popup.html"
+                   },
+    "options_ui":  {
+                       "page":  "options.html",
+                       "open_in_tab":  true
+                   },
+    "commands":  {
+                     "open-Aegisium-side-panel":  {
+                                                      "suggested_key":  {
+                                                                            "default":  "Alt+C"
+                                                                        },
+                                                      "description":  "Open the Aegisium side panel"
+                                                  }
+                 },
+    "content_scripts":  [
+                            {
+                                "matches":  [
+                                                "\u003call_urls\u003e"
+                                            ],
+                                "js":  [
+                                           "injected.js"
+                                       ],
+                                "run_at":  "document_start",
+                                "world":  "MAIN",
+                                "all_frames":  false
+                            },
+                            {
+                                "matches":  [
+                                                "\u003call_urls\u003e"
+                                            ],
+                                "js":  [
+                                           "theme.js",
+                                           "content.js"
+                                       ],
+                                "run_at":  "document_start",
+                                "all_frames":  false
+                            }
+                        ],
+    "content_security_policy":  {
+                                    "extension_pages":  "default-src \u0027self\u0027; script-src \u0027self\u0027; object-src \u0027none\u0027; connect-src \u0027none\u0027;"
+                                },
+    "chrome_url_overrides":  {
+                                 "newtab":  "newtab.html"
+                             }
+}
+
+

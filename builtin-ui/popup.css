@@ -1,0 +1,47 @@
+﻿/* Popup content is also the native Chromium side-panel document. Keep the
+   compact toolbar layout at the 320px popup width, then let it fill taller and
+   wider docked panels without fixed-height clipping. */
+html {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+}
+
+body.popup {
+  width: 100%;
+  min-width: 320px;
+  max-width: 100%;
+  min-height: 100vh;
+  max-height: none;
+  height: 100vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body.popup .shell {
+  width: 100%;
+  min-height: 100vh;
+  padding: 14px;
+}
+
+body.popup .topbar,
+body.popup .topbar-right,
+body.popup .row,
+body.popup .pack-actions,
+body.popup .pack-url-row {
+  min-width: 0;
+}
+
+body.popup input,
+body.popup select,
+body.popup textarea,
+body.popup button {
+  max-width: 100%;
+}
+
+@media (min-width: 560px) {
+  body.popup .shell {
+    padding: 18px;
+  }
+}
+

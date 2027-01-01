@@ -1,0 +1,68 @@
+﻿name: Build Aegisium Browser (Windows x64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Free Runner Disk Space for Chromium Build
+        shell: pwsh
+        run: |
+          Remove-Item -Path "C:\Android", "C:\ProgramData\Chocolatey", "$env:AGENT_TOOLSDIRECTORY\CodeQL" -Recurse -Force -ErrorAction SilentlyContinue
+          Get-PSDrive C
+
+      - name: Checkout Aegisium Repository
+        uses: actions/checkout@v4
+        with:
+          path: aegisium
+
+      - name: Build Rust Encrypted Vault & Migrator Host (aegisium-host.exe)
+        working-directory: aegisium/rust-vault
+        run: |
+          cargo build --release
+
+      - name: Clone ungoogled-chromium-windows
+        run: |
+          git clone --recurse-submodules https://github.comungoogled-software/ungoogled-chromium-windows.git uc-win uc-win
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Download & Unpack Chromium Source
+        working-directory: uc-win
+        run: |
+          python build.py --tarball-only
+
+      - name: Apply Aegisium C++ Branding, Security Patches & Built-In Suite
+        run: |
+          python aegisium/scripts/apply_aegisium_patches.py uc-win/build/src aegisium/branding aegisium/builtin-ui
+
+      - name: Compile Aegisium Windows x64 & Bundle Rust Vault Host
+        working-directory: uc-win
+        run: |
+          python build.py --skip-tarball
+          Copy-Item "../aegisium/rust-vault/target/release/aegisium-host.exe" "build/src/out/Default/aegisium-host.exe" -Force
+          Copy-Item "../aegisium/builtin-ui" "build/src/out/Default/aegisium_core" -Recurse -Force
+          python package.py
+          Get-ChildItem build/*.exe, build/*.zip | ForEach-Object {
+            $newName = $_.Name -replace 'ungoogled-chromium', 'Aegisium' -replace 'chromium', 'Aegisium'
+            Rename-Item $_.FullName $newName
+          }
+
+      - name: Upload Aegisium Installer & Portable Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aegisium-Windows-x64
+          path: |
+            uc-win/build/Aegisium*.exe
+            uc-win/build/Aegisium*.zip
+
+
