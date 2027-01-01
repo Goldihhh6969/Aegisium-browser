@@ -64,9 +64,10 @@
     "content_security_policy":  {
                                     "extension_pages":  "default-src \u0027self\u0027; script-src \u0027self\u0027; object-src \u0027none\u0027; connect-src \u0027none\u0027;"
                                 },
+    "omnibox":  {
+                    "keyword":  "a"
+                },
     "chrome_url_overrides":  {
                                  "newtab":  "newtab.html"
                              }
 }
-
-

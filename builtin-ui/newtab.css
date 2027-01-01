@@ -193,3 +193,34 @@ body {
 
 
 .customize-fab, footer, .footer { display: none !important; }
+
+/* Automatic Light Mode Support */
+@media (prefers-color-scheme: light) {
+  body, html {
+    background: #ffffff !important;
+    color: #202124 !important;
+  }
+  .wordmark, h1, .brand-title {
+    color: #202124 !important;
+  }
+  .search-box, .search-bar, .omnibox-pill, input[type="text"], input[type="search"] {
+    background: #f1f3f4 !important;
+    color: #202124 !important;
+    border-color: #dadce0 !important;
+  }
+  input::placeholder {
+    color: #5f6368 !important;
+  }
+  .top-nav a, .chip, .pill-btn {
+    color: #3c4043 !important;
+    background: #f1f3f4 !important;
+  }
+  #aegisium-ac-box {
+    background: #ffffff !important;
+    border-color: #dadce0 !important;
+    box-shadow: 0 8px 24px rgba(32,33,36,0.18) !important;
+  }
+  #aegisium-ac-box div {
+    color: #202124 !important;
+  }
+}

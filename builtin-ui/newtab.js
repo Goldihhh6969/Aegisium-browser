@@ -781,3 +781,299 @@ if (document.readyState === 'loading') {
 
 
 
+
+
+
+(function () {
+  const input = document.querySelector("input[type='text'], input[type='search'], #search-input, .search-input");
+  if (!input) return;
+  const oldBox = document.getElementById("aegisium-ac-box");
+  if (oldBox) oldBox.remove();
+  const wrapper = input.parentElement;
+  wrapper.style.position = "relative";
+
+  const box = document.createElement("div");
+  box.id = "aegisium-ac-box";
+  box.style.cssText = "position:absolute;top:calc(100% + 8px);left:0;right:0;background:#2b2a33;border:1px solid #42414d;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,0.55);overflow:hidden;z-index:9999;display:none;padding:8px;font-family:'Segoe UI',Roboto,sans-serif;text-align:left;";
+  wrapper.appendChild(box);
+
+  const ddgBase = "https://duckduckgo.com" + "/?q=";
+  const ddgClean = "&k1=-1&kad=-1&kax=-1&kak=-1&kap=-1&kao=-1&kau=-1";
+  let items = [], activeIdx = 0, lastTyped = "";
+
+  function buildTarget(raw) {
+    const q = (raw || "").trim();
+    if (!q) return "";
+    const isUrl = /^(https?:\/\/|about:|chrome:|aegisium:)/i.test(q) || (/^[^\s]+\.(com|org|net|io|ro|gg|tv|co|dev|app|ai|edu|gov)(\/[^\s]*)?$/i.test(q) && !q.includes(" "));
+    return isUrl ? (/^https?:\/\//i.test(q) ? q : "https://" + q) : ddgBase + encodeURIComponent(q) + ddgClean;
+  }
+
+  function highlightMatch(text, typed) {
+    const span = document.createElement("span");
+    if (typed && text.toLowerCase().startsWith(typed.toLowerCase())) {
+      span.appendChild(document.createTextNode(text.slice(0, typed.length)));
+      const b = document.createElement("strong");
+      b.style.fontWeight = "700";
+      b.textContent = text.slice(typed.length);
+      span.appendChild(b);
+    } else { span.textContent = text; }
+    return span;
+  }
+
+  function render() {
+    if (!items.length) { box.style.display = "none"; return; }
+    box.innerHTML = "";
+    let idxCounter = 0;
+
+    function addRow(item, idx, big) {
+      const row = document.createElement("div");
+      row.style.cssText = `display:flex;align-items:center;gap:10px;padding:${big ? "9px 12px" : "7px 12px"};border-radius:8px;cursor:pointer;font-size:13.5px;background:${idx === activeIdx ? "#42414d" : "transparent"};color:#fbfbfe;`;
+      const icon = document.createElement("span");
+      icon.style.cssText = "width:18px;height:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0;";
+      if (item.host) {
+        const img = document.createElement("img");
+        img.src = "https://duckduckgo.com" + "/ip3/" + item.host + ".ico";
+        img.width = 16; img.height = 16; img.style.borderRadius = "4px";
+        icon.appendChild(img);
+      } else {
+        icon.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cfcfd8" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+      }
+      const line = document.createElement("div");
+      line.style.cssText = "display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;";
+      line.appendChild(highlightMatch(item.label, lastTyped));
+      if (item.sub) {
+        const sub = document.createElement("span");
+        sub.textContent = "• " + item.sub;
+        sub.style.cssText = "color:#80ebff;font-size:12.5px;";
+        line.appendChild(sub);
+      }
+      row.append(icon, line);
+      row.onmouseenter = () => { activeIdx = idx; render(); };
+      row.onmousedown = (e) => { e.preventDefault(); window.location.href = item.url; };
+      box.appendChild(row);
+    }
+
+    addRow(items[0], idxCounter++, true);
+    const chip = document.createElement("div");
+    chip.style.cssText = "margin:6px 10px 4px;display:inline-flex;align-items:center;gap:6px;background:#383742;border:1px solid #4d4c59;color:#fbfbfe;border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer;";
+    chip.textContent = "Search with DuckDuckGo";
+    chip.onmousedown = (e) => { e.preventDefault(); window.location.href = ddgBase + encodeURIComponent(lastTyped) + ddgClean; };
+    box.appendChild(chip);
+
+    const sugg = items.filter(i => i.group === "suggestion");
+    const hist = items.filter(i => i.group === "history");
+    if (sugg.length) {
+      const h = document.createElement("div"); h.textContent = "Aegisium suggestions"; h.style.cssText = "font-size:11px;font-weight:600;color:#9f9fad;padding:8px 10px 4px;"; box.appendChild(h);
+      sugg.forEach(s => addRow(s, idxCounter++, false));
+    }
+    if (hist.length) {
+      const h = document.createElement("div"); h.textContent = "History"; h.style.cssText = "font-size:11px;font-weight:600;color:#9f9fad;padding:8px 10px 4px;"; box.appendChild(h);
+      hist.forEach(s => addRow(s, idxCounter++, false));
+    }
+    box.style.display = "block";
+  }
+
+  let timer;
+  input.addEventListener("input", (e) => {
+    clearTimeout(timer);
+    const del = e.inputType && e.inputType.startsWith("delete");
+    lastTyped = input.value.trim(); activeIdx = 0;
+    if (!lastTyped) { items = []; render(); return; }
+    timer = setTimeout(async () => {
+      const hist = [], sugg = [];
+      if (chrome?.history?.search) {
+        await new Promise(r => chrome.history.search({ text: lastTyped, maxResults: 4 }, res => {
+          (res || []).forEach(h => {
+            let host = ""; try { host = new URL(h.url).hostname.replace(/^www\./, ""); } catch {}
+            hist.push({ group: "history", label: h.title || host, sub: h.url.replace(/^https?:\/\//, ""), url: h.url, host, dom: host.toLowerCase().startsWith(lastTyped.toLowerCase()) ? host + "/" : "" });
+          }); r();
+        }));
+      }
+      try {
+        const res = await (await fetch("https://duckduckgo.com" + "/ac/?q=" + encodeURIComponent(lastTyped) + "&type=list")).json();
+        (res[1] || []).slice(0, 4).forEach(s => { if (s.toLowerCase() !== lastTyped.toLowerCase()) sugg.push({ group: "suggestion", label: s, url: ddgBase + encodeURIComponent(s) + ddgClean }); });
+      } catch {}
+      const top = hist.find(h => h.dom);
+      if (!del && top && document.activeElement === input) {
+        input.value = lastTyped + top.dom.slice(lastTyped.length);
+        input.setSelectionRange(lastTyped.length, input.value.length);
+      }
+      const primary = top ? { group: "primary", label: top.label, sub: top.dom, url: top.url, host: top.host } : { group: "primary", label: lastTyped, url: buildTarget(lastTyped) };
+      items = [primary, ...sugg, ...hist]; render();
+    }, 95);
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" && items.length) { e.preventDefault(); activeIdx = (activeIdx + 1) % items.length; input.value = items[activeIdx].sub || items[activeIdx].label; render(); }
+    else if (e.key === "ArrowUp" && items.length) { e.preventDefault(); activeIdx = (activeIdx - 1 + items.length) % items.length; input.value = items[activeIdx].sub || items[activeIdx].label; render(); }
+    else if (e.key === "Escape") { box.style.display = "none"; }
+    else if (e.key === "Enter") { e.preventDefault(); e.stopImmediatePropagation(); const t = items[activeIdx] ? items[activeIdx].url : buildTarget(input.value); if (t) window.location.href = t; }
+  }, true);
+  document.addEventListener("click", (e) => { if (!wrapper.contains(e.target)) box.style.display = "none"; });
+})();
+
+(function () {
+  const input = document.querySelector("input[type='text'], input[type='search'], #search-input, .search-input");
+  if (!input) return;
+  const oldBox = document.getElementById("aegisium-ac-box");
+  if (oldBox) oldBox.remove();
+
+  const wrapper = input.parentElement;
+  wrapper.style.position = "relative";
+  wrapper.style.transition = "border-radius 120ms ease, background 120ms ease, box-shadow 120ms ease";
+
+  const box = document.createElement("div");
+  box.id = "aegisium-ac-box";
+  box.style.cssText = [
+    "position:absolute", "top:100%", "left:-1px", "right:-1px",
+    "background:#303134", "border:1px solid #3c4043", "border-top:none",
+    "border-radius:0 0 24px 24px", "box-shadow:0 12px 28px rgba(0,0,0,0.5)",
+    "overflow:hidden", "z-index:9999", "display:none", "padding:4px 8px 10px",
+    "font-family:'Segoe UI',Roboto,sans-serif", "text-align:left"
+  ].join(";");
+  wrapper.appendChild(box);
+
+  function setOpenStyle(open) {
+    if (open) {
+      wrapper.style.background = "#303134";
+      wrapper.style.borderRadius = "24px 24px 0 0";
+      wrapper.style.borderColor = "#3c4043";
+      wrapper.style.boxShadow = "0 4px 16px rgba(0,0,0,0.35)";
+    } else {
+      wrapper.style.background = "";
+      wrapper.style.borderRadius = "";
+      wrapper.style.borderColor = "";
+      wrapper.style.boxShadow = "";
+      box.style.display = "none";
+    }
+  }
+
+  const ddgBase = "https://duckduckgo.com" + "/?q=";
+  const ddgClean = "&k1=-1&kad=-1&kax=-1&kak=-1&kap=-1&kao=-1&kau=-1";
+  let items = [], activeIdx = 0, lastTyped = "";
+
+  function buildTarget(raw) {
+    const q = (raw || "").trim();
+    if (!q) return "";
+    const isUrl = /^(https?:\/\/|about:|chrome:|aegisium:)/i.test(q) || (/^[^\s]+\.(com|org|net|io|ro|gg|tv|co|dev|app|ai|edu|gov)(\/[^\s]*)?$/i.test(q) && !q.includes(" "));
+    return isUrl ? (/^https?:\/\//i.test(q) ? q : "https://" + q) : ddgBase + encodeURIComponent(q) + ddgClean;
+  }
+
+  function highlightMatch(text, typed) {
+    const span = document.createElement("span");
+    if (typed && text.toLowerCase().startsWith(typed.toLowerCase())) {
+      span.appendChild(document.createTextNode(text.slice(0, typed.length)));
+      const b = document.createElement("strong");
+      b.style.fontWeight = "700";
+      b.textContent = text.slice(typed.length);
+      span.appendChild(b);
+    } else { span.textContent = text; }
+    return span;
+  }
+
+  function makeIcon(item) {
+    const icon = document.createElement("span");
+    icon.style.cssText = "width:20px;height:20px;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#9aa0a6;";
+    const fallbackSvg = item.group === "history"
+      ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+      : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+    if (item.host) {
+      const img = document.createElement("img");
+      img.src = "https://duckduckgo.com" + "/ip3/" + item.host + ".ico";
+      img.width = 16; img.height = 16; img.style.borderRadius = "4px";
+      img.onerror = () => { icon.innerHTML = fallbackSvg; };
+      icon.appendChild(img);
+    } else { icon.innerHTML = fallbackSvg; }
+    return icon;
+  }
+
+  function render() {
+    if (!items.length) { setOpenStyle(false); return; }
+    box.innerHTML = "";
+    const divLine = document.createElement("div");
+    divLine.style.cssText = "height:1px;background:#3c4043;margin:0 10px 6px;";
+    box.appendChild(divLine);
+
+    let idxCounter = 0;
+    function addRow(item, idx, big) {
+      const row = document.createElement("div");
+      row.style.cssText = `display:flex;align-items:center;gap:12px;padding:${big ? "9px 12px" : "7px 12px"};border-radius:10px;cursor:pointer;font-size:13.5px;background:${idx === activeIdx ? "#3c4043" : "transparent"};color:#e8eaed;`;
+      const line = document.createElement("div");
+      line.style.cssText = "display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;";
+      line.appendChild(highlightMatch(item.label, lastTyped));
+      if (item.sub) {
+        const sub = document.createElement("span");
+        sub.textContent = "• " + item.sub;
+        sub.style.cssText = "color:#8ab4f8;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;";
+        line.appendChild(sub);
+      }
+      row.append(makeIcon(item), line);
+      row.onmouseenter = () => { activeIdx = idx; render(); };
+      row.onmousedown = (e) => { e.preventDefault(); window.location.href = item.url; };
+      box.appendChild(row);
+    }
+
+    addRow(items[0], idxCounter++, true);
+
+    const chip = document.createElement("div");
+    chip.style.cssText = "margin:6px 12px 4px;display:inline-flex;align-items:center;gap:7px;background:#202124;border:1px solid #3c4043;color:#e8eaed;border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;";
+    chip.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8ab4f8" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search with DuckDuckGo</span>';
+    chip.onmousedown = (e) => { e.preventDefault(); window.location.href = ddgBase + encodeURIComponent(lastTyped) + ddgClean; };
+    box.appendChild(chip);
+
+    const sugg = items.filter(i => i.group === "suggestion");
+    const hist = items.filter(i => i.group === "history");
+    if (sugg.length) {
+      const h = document.createElement("div"); h.textContent = "Aegisium suggestions"; h.style.cssText = "font-size:11px;font-weight:600;color:#9aa0a6;padding:8px 12px 4px;"; box.appendChild(h);
+      sugg.forEach(s => addRow(s, idxCounter++, false));
+    }
+    if (hist.length) {
+      const h = document.createElement("div"); h.textContent = "History"; h.style.cssText = "font-size:11px;font-weight:600;color:#9aa0a6;padding:8px 12px 4px;"; box.appendChild(h);
+      hist.forEach(s => addRow(s, idxCounter++, false));
+    }
+    setOpenStyle(true);
+    box.style.display = "block";
+  }
+
+  let timer;
+  input.addEventListener("input", (e) => {
+    clearTimeout(timer);
+    const del = e.inputType && e.inputType.startsWith("delete");
+    lastTyped = input.value.trim(); activeIdx = 0;
+    if (!lastTyped) { items = []; render(); return; }
+    timer = setTimeout(async () => {
+      const hist = [], sugg = [], seenUrls = new Set();
+      if (chrome?.history?.search) {
+        await new Promise(r => chrome.history.search({ text: lastTyped, maxResults: 8 }, res => {
+          (res || []).forEach(h => {
+            if (h.url.includes("duckduckgo.com" + "/?q=")) return;
+            let host = ""; try { host = new URL(h.url).hostname.replace(/^www\./, ""); } catch {}
+            const cleanUrl = h.url.replace(/\/$/, "");
+            if (seenUrls.has(cleanUrl)) return;
+            seenUrls.add(cleanUrl);
+            hist.push({ group: "history", label: h.title || host, sub: h.url.replace(/^https?:\/\//, ""), url: h.url, host, dom: host.toLowerCase().startsWith(lastTyped.toLowerCase()) ? host + "/" : "" });
+          }); r();
+        }));
+      }
+      try {
+        const res = await (await fetch("https://ac." + "https://duckduckgo.com" + encodeURIComponent(lastTyped) + "&type=list")).json();
+        (res[1] || []).slice(0, 4).forEach(s => { if (s.toLowerCase() !== lastTyped.toLowerCase()) sugg.push({ group: "suggestion", label: s, url: ddgBase + encodeURIComponent(s) + ddgClean }); });
+      } catch {}
+      const top = hist.find(h => h.dom);
+      if (!del && top && document.activeElement === input) {
+        input.value = lastTyped + top.dom.slice(lastTyped.length);
+        input.setSelectionRange(lastTyped.length, input.value.length);
+      }
+      const primary = top ? { group: "primary", label: top.label, sub: top.dom, url: top.url, host: top.host } : { group: "primary", label: lastTyped, url: buildTarget(lastTyped) };
+      items = [primary, ...sugg.slice(0, 4), ...hist.slice(0, 4)]; render();
+    }, 90);
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" && items.length) { e.preventDefault(); activeIdx = (activeIdx + 1) % items.length; input.value = items[activeIdx].sub || items[activeIdx].label; render(); }
+    else if (e.key === "ArrowUp" && items.length) { e.preventDefault(); activeIdx = (activeIdx - 1 + items.length) % items.length; input.value = items[activeIdx].sub || items[activeIdx].label; render(); }
+    else if (e.key === "Escape") { setOpenStyle(false); }
+    else if (e.key === "Enter") { e.preventDefault(); e.stopImmediatePropagation(); const t = items[activeIdx] ? items[activeIdx].url : buildTarget(input.value); if (t) window.location.href = t; }
+  }, true);
+  document.addEventListener("click", (e) => { if (!wrapper.contains(e.target)) setOpenStyle(false); });
+})();

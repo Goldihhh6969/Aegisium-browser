@@ -1514,3 +1514,53 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 
 
+
+
+// Top Omnibox Search & History Autofill (type "a" + Space in top address bar)
+if (chrome.omnibox) {
+  const ddgBase = "https://duckduckgo.com" + "/?q=";
+  const ddgClean = "&k1=-1&kad=-1&kax=-1&kak=-1&kap=-1&kao=-1&kau=-1";
+
+  chrome.omnibox.onInputChanged.addListener(async (text, suggest) => {
+    const q = (text || "").trim();
+    if (!q) return;
+    const results = [];
+
+    if (chrome.history) {
+      await new Promise((resolve) => {
+        chrome.history.search({ text: q, maxResults: 3 }, (items) => {
+          (items || []).forEach((h) => {
+            results.push({
+              content: h.url,
+              description: `${h.title || h.url} - <url>${h.url}</url>`
+            });
+          });
+          resolve();
+        });
+      });
+    }
+
+    try {
+      const acUrl = "https://duckduckgo.com" + "/ac/?q=" + encodeURIComponent(q) + "&type=list";
+      const resp = await fetch(acUrl);
+      const data = await resp.json();
+      const list = Array.isArray(data[1]) ? data[1] : [];
+      list.slice(0, 5).forEach((s) => {
+        results.push({
+          content: ddgBase + encodeURIComponent(s) + ddgClean,
+          description: `Search Aegisium: <match>${s}</match>`
+        });
+      });
+    } catch {}
+
+    suggest(results);
+  });
+
+  chrome.omnibox.onInputEntered.addListener((text, disposition) => {
+    const target = /^https?:\/\//i.test(text)
+      ? text
+      : ddgBase + encodeURIComponent(text) + ddgClean;
+    if (disposition === "currentTab") chrome.tabs.update({ url: target });
+    else chrome.tabs.create({ url: target });
+  });
+}
