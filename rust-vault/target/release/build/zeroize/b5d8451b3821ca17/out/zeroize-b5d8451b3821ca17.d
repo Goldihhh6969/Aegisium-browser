@@ -1,0 +1,12 @@
+D:\Dev\Projects\aegisium-browser\rust-vault\target\release\build\zeroize/b5d8451b3821ca17\out\zeroize-b5d8451b3821ca17.d: D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\lib.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\x86.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\barrier.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\bulk.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\stack.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\../README.md
+
+D:\Dev\Projects\aegisium-browser\rust-vault\target\release\build\zeroize/b5d8451b3821ca17\out\libzeroize-b5d8451b3821ca17.rlib: D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\lib.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\x86.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\barrier.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\bulk.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\stack.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\../README.md
+
+D:\Dev\Projects\aegisium-browser\rust-vault\target\release\build\zeroize/b5d8451b3821ca17\out\libzeroize-b5d8451b3821ca17.rmeta: D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\lib.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\x86.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\barrier.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\bulk.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\stack.rs D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\../README.md
+
+D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\lib.rs:
+D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\x86.rs:
+D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\barrier.rs:
+D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\bulk.rs:
+D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\stack.rs:
+D:\Rust\cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zeroize-1.9.2\src\../README.md:

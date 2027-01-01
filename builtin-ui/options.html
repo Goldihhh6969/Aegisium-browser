@@ -1,159 +1,136 @@
 ﻿<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>Aegisium Settings</title>
-  <link rel="stylesheet" href="options.css" />
+  <meta charset="UTF-8">
+  <title>Aegisium Password Manager</title>
+  <link rel="stylesheet" href="options.css">
 </head>
 <body>
-  <div class="layout">
-    <aside class="sidebar">
-      <div class="brand">Aegisium</div>
-      <nav>
-        <a href="#vault" class="nav-item active">Vault &amp; Passwords</a>
-        <a href="#totp" class="nav-item">2FA &amp; Passkeys</a>
-        User-Agent Spoofer</a>
-        <a href="#shields" class="nav-item">Security Shields</a>
-        <a href="#migrate" class="nav-item">Import &amp; Backup</a>
-        <a href="#appearance" class="nav-item">Search &amp; Appearance</a>
-      </nav>
-    </aside>
+  <aside class="pm-sidebar">
+    <div class="pm-brand">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8ab4f8" stroke-width="2.2">
+        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+        <path d="M9 12l2 2 4-4"/>
+      </svg>
+      <span>Password Manager</span>
+    </div>
+    <button type="button" class="pm-nav-btn active" data-tab="0">Passwords</button>
+    <button type="button" class="pm-nav-btn" data-tab="1">Login Codes</button>
+    <button type="button" class="pm-nav-btn" data-tab="2">Import</button>
+    <button type="button" class="pm-nav-btn" data-tab="3">Settings</button>
+  </aside>
 
-    <main class="content">
-      <section id="vault" class="card">
-        <h2>Encrypted Vault (Argon2id + ChaCha20-Poly1305)</h2>
-        <div class="row">
+  <main class="pm-main">
+    <div class="tab-pane">
+      <div class="pm-topbar">
+        <input type="text" id="pm-search-input" class="pm-search" placeholder="Search passwords">
+        <span id="vault-status" class="pm-status">Locked</span>
+      </div>
+
+      <div class="pm-card">
+        <div class="pm-row">
           <div>
-            <div class="label">Vault Status</div>
-            <div id="vault-status" class="sub">Checking local Rust vault...</div>
+            <div class="pm-title">Saved Logins</div>
+            <div class="pm-sub">Encrypted locally with your Windows profile • Import from Firefox in the Import tab</div>
           </div>
-          <div class="actions">
-            <input type="password" id="vault-pw" placeholder="Master password" />
-            <button id="btn-unlock" class="btn primary">Unlock / Create</button>
-            <button id="btn-lock" class="btn">Lock</button>
+          <button type="button" id="toggle-add-login" class="pm-btn">Add Password</button>
+        </div>
+        <div id="add-login-form" class="pm-row hidden">
+          <div class="pm-inline pm-inline-full">
+            <input type="text" id="new-login-site" class="pm-flex-input" placeholder="Site (e.g. github.com)">
+            <input type="text" id="new-login-user" class="pm-flex-input" placeholder="Username / Email">
+            <input type="password" id="new-login-pass" class="pm-flex-input" placeholder="Password">
+            <button type="button" id="save-new-login-btn" class="pm-btn">Save</button>
           </div>
         </div>
-        <div class="row">
-          <div>
-            <div class="label">Auto-Lock Idle Timeout</div>
-            <div class="sub">Automatically wipe keys from memory after inactivity</div>
+      </div>
+
+      <div id="credentials-list" class="pm-card pm-card-padded"></div>
+    </div>
+
+    <div class="tab-pane hidden">
+      <h2 class="pm-heading">2-Step Login Codes</h2>
+      <div class="pm-card">
+        <div class="pm-row">
+          <div class="pm-inline pm-inline-full">
+            <input type="text" id="totp-domain" class="pm-flex-input" placeholder="Website (e.g. github.com)">
+            <input type="text" id="totp-secret" class="pm-flex-input" placeholder="Setup key">
+            <button type="button" id="add-totp-btn" class="pm-btn">Add</button>
           </div>
-          <select id="opt-autolock">
-            <option value="5">5 minutes</option>
-            <option value="15" selected>15 minutes</option>
-            <option value="30">30 minutes</option>
-            <option value="60">1 hour</option>
+        </div>
+      </div>
+      <div id="totp-list" class="pm-card pm-card-padded"></div>
+    </div>
+
+        <div class="tab-pane hidden">
+      <h2 class="pm-heading">Import from Another Browser</h2>
+      <div class="pm-card">
+        <div class="pm-row">
+          <div>
+            <div class="pm-title">1. Select Your Old Browser</div>
+            <div class="pm-sub" id="browser-guide-text">
+              <b>Firefox:</b> Open <b>about:logins</b> &rarr; click <b>&bull;&bull;&bull;</b> &rarr; <b>Export Logins...</b> &rarr; save <b>logins.csv</b>.
+            </div>
+          </div>
+          <select id="import-browser-select">
+            <option value="firefox">Mozilla Firefox</option>
+            <option value="chrome">Google Chrome</option>
+            <option value="brave">Brave</option>
+            <option value="edge">Microsoft Edge</option>
           </select>
         </div>
-      </section>
-
-      <section id="totp" class="card">
-        <h2>Two-Factor Authentication (2FA) &amp; Passkeys</h2>
-        <div class="row">
+        <div class="pm-row">
           <div>
-            <div class="label">Add TOTP Authenticator Secret</div>
-            <div class="sub">Generate offline 6-digit 30-second codes inside your vault</div>
+            <div class="pm-title">2. Import Passwords (.csv)</div>
+            <div class="pm-sub" id="reader-mode-label">Reader mode: <b>Firefox schema</b> (url, username, password). Delete the .csv file afterward.</div>
           </div>
-          <div class="actions">
-            <input type="text" id="totp-domain" placeholder="github.com" />
-            <input type="text" id="totp-secret" placeholder="Base32 secret" />
-            <button id="btn-add-totp" class="btn">Add 2FA</button>
-          </div>
+          <input type="file" id="csv-import-input" class="pm-file-input" accept=".csv">
         </div>
-        <div class="row">
+        <div class="pm-row">
           <div>
-            <div class="label">Hardware &amp; Local Passkeys (WebAuthn)</div>
-            <div class="sub">P-256 ECDSA credentials stored locally in your encrypted vault</div>
+            <div class="pm-title">3. Import Bookmarks &amp; Search History</div>
+            <div class="pm-sub">Close your old browser completely first so its database isn't locked, then click Import.</div>
           </div>
-          <span id="passkey-count" class="sub">Ready</span>
+          <button type="button" id="import-browser-btn" class="pm-btn">Import</button>
         </div>
-      </section>
+      </div>
+    </div>
 
-      
-        <h2>Browser Identity &amp; User-Agent Spoofer</h2>
-        <div class="row">
+    <div class="tab-pane hidden">
+      <h2 class="pm-heading">Safety &amp; Autofill Settings</h2>
+      <div class="pm-card">
+        <div class="pm-row">
           <div>
-            <div class="label">Active Browser Profile</div>
-            <div class="sub">Controls HTTP User-Agent, Client Hints (Sec-CH-UA), and navigator properties</div>
+            <div class="pm-title">Block Malicious Copy-Paste</div>
+            <div class="pm-sub">Stops websites from secretly copying terminal commands</div>
           </div>
-          
-            <option value="chrome">Google Chrome (Windows)</option>
-            <option value="firefox">Mozilla Firefox (Windows)</option>
-            <option value="edge">Microsoft Edge (Windows)</option>
-            <option value="safari">Apple Safari (macOS)</option>
-            <option value="brave">Brave Browser (Windows)</option>
+          <input type="checkbox" id="shield-clickfix" checked>
+        </div>
+        <div class="pm-row">
+          <div>
+            <div class="pm-title">Fake Website Alert</div>
+            <div class="pm-sub">Warns if a domain imitates one of your saved sites</div>
+          </div>
+          <input type="checkbox" id="shield-typosquat" checked>
+        </div>
+        <div class="pm-row">
+          <div>
+            <div class="pm-title">Website Compatibility Mode</div>
+            <div class="pm-sub">Controls how websites identify your browser</div>
+          </div>
+          <select id="ua-profile-select">
+            <option value="chrome">Standard (Chrome)</option>
+            <option value="firefox">Firefox Mode</option>
+            <option value="edge">Edge Mode</option>
           </select>
         </div>
-      </section>
+      </div>
+    </div>
+  </main>
 
-      <section id="shields" class="card">
-        <h2>Active Scam &amp; Phishing Shields</h2>
-        <div class="row">
-          <div>
-            <div class="label">ClickFix &amp; FileFix Clipboard Guard</div>
-            <div class="sub">Blocks hidden PowerShell, MSHTA, CMD, and UNC clipboard hijacks</div>
-          </div>
-          <input type="checkbox" id="opt-clickfix" checked />
-        </div>
-        <div class="row">
-          <div>
-            <div class="label">Typosquat Domain Protection</div>
-            <div class="sub">Alerts when a domain closely mimics one of your saved vault sites</div>
-          </div>
-          <input type="checkbox" id="opt-typosquat" checked />
-        </div>
-      </section>
-
-      <section id="migrate" class="card">
-        <h2>Browser Migration &amp; Encrypted Backup</h2>
-        <div class="row">
-          <div>
-            <div class="label">Import Bookmarks &amp; History</div>
-            <div class="sub">Reads local browser profiles directly on your PC with zero cloud uploads</div>
-          </div>
-          <div class="actions">
-            <select id="migrate-browser">
-              <option value="firefox">Mozilla Firefox</option>
-              <option value="chrome">Google Chrome</option>
-              <option value="brave">Brave</option>
-              <option value="edge">Microsoft Edge</option>
-            </select>
-            <button id="btn-migrate" class="btn">Import Profile</button>
-          </div>
-        </div>
-        <div class="row">
-          <div>
-            <div class="label">Import Passwords (.csv)</div>
-            <div class="sub">Encrypt exported browser password CSVs into Aegisium</div>
-          </div>
-          <input type="file" id="csv-file" accept=".csv" />
-        </div>
-      </section>
-
-      <section id="appearance" class="card">
-        <h2>Search Engine &amp; New Tab</h2>
-        <div class="row">
-          <div>
-            <div class="label">Default Search Engine</div>
-            <div class="sub">Used by the Aegisium New Tab search bar</div>
-          </div>
-          <select id="opt-search">
-            <option value="https://duckduckgo.com">DuckDuckGo</option>
-            <option value="https://google.com">Google</option>
-            <option value="https://brave.com">Brave Search</option>
-            <option value="https://startpage.com">Startpage</option>
-          </select>
-        </div>
-        <div class="row">
-          <div>
-            <div class="label">Aegisium Doodles</div>
-            <div class="sub">Show local holiday and milestone artwork on the New Tab page</div>
-          </div>
-          <input type="checkbox" id="opt-doodles" checked />
-        </div>
-      </section>
-    </main>
-  </div>
   <script src="options.js"></script>
 </body>
 </html>
+
+
+

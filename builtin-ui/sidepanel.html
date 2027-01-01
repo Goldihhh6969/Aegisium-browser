@@ -1,0 +1,64 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Aegisium Sidebar</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <nav class="ff-rail" aria-label="Sidebar">
+    <button type="button" class="ff-icon-btn active" data-panel="bookmarks" title="Bookmarks">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+      </svg>
+    </button>
+
+    <button type="button" class="ff-icon-btn" data-panel="history" title="History">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>
+      </svg>
+    </button>
+
+    <button type="button" class="ff-icon-btn" data-panel="tabs" title="Open Tabs">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="2" y="4" width="15" height="11" rx="2"/><rect x="14" y="10" width="8" height="11" rx="2" fill="#171717"/>
+      </svg>
+    </button>
+
+    <button type="button" class="ff-icon-btn" data-panel="passwords" title="Passwords">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="7.5" cy="15.5" r="4.5"/><path d="M11 12l9-9M17 6l3 3M19 4l2 2"/>
+      </svg>
+    </button>
+  </nav>
+
+  <div class="ff-content">
+    <section id="panel-bookmarks" class="ff-content">
+      <div class="ff-header"><span class="ff-title">Bookmarks</span></div>
+      <div class="ff-list">
+        <input type="text" id="bm-search" class="ff-search" placeholder="Search bookmarks">
+        <div id="bm-items"></div>
+      </div>
+    </section>
+
+    <section id="panel-history" class="ff-content hidden">
+      <div class="ff-header"><span class="ff-title">History</span></div>
+      <div class="ff-list">
+        <input type="text" id="hist-search" class="ff-search" placeholder="Search history">
+        <div id="hist-items"></div>
+      </div>
+    </section>
+
+    <section id="panel-tabs" class="ff-content hidden">
+      <div class="ff-header"><span class="ff-title">Open Tabs</span></div>
+      <div id="tabs-items" class="ff-list"></div>
+    </section>
+
+    <section id="panel-passwords" class="ff-content hidden">
+      <iframe id="vault-frame" class="ff-frame" src="options.html"></iframe>
+    </section>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

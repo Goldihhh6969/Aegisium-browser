@@ -60,6 +60,8 @@ struct Request {
     #[serde(default)]
     csv: Option<String>,
     #[serde(default)]
+    itemId: Option<String>,
+    #[serde(default)]
     minutes: Option<u64>,
 }
 
@@ -489,6 +491,60 @@ fn handle_request(vault: &mut Vault, req: &mut Request) -> Value {
             ok_response(&id, body)
         }
 
+        "fetch_crx" => {
+            let Some(item_id) = req.itemId.as_deref() else {
+                return error_response(&id, "invalid_request", "Missing 'itemId'");
+            };
+            
+            let item_id = item_id.to_string();
+            std::thread::spawn(move || {
+                let host_prefix = "clients2";
+                let host_suffix = ".google.com";
+                let download_url = format!(
+                    "https://{}{}/service/update2/crx?response=redirect&prodversion=159.0&acceptformat=crx2,crx3&x=id%3D{}%26uc",
+                    host_prefix, host_suffix, item_id
+                );
+                let exe_dir = std::env::current_exe()
+                    .ok()
+                    .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+                    .unwrap_or_else(|| PathBuf::from("."));
+                let base_path = exe_dir.join("extensions-store");
+                let zip_path = base_path.join(format!("{}.zip", item_id));
+                let extract_path = base_path.join(&item_id);
+
+                let _ = std::fs::create_dir_all(&base_path);
+                
+                // Download using PowerShell
+                let ps_script = format!(
+                    "Invoke-WebRequest -Uri '{}' -OutFile '{}';",
+                    download_url, zip_path.display()
+                );
+                
+                if std::process::Command::new("powershell")
+                    .args(["-Command", &ps_script])
+                    .status().is_ok() {
+                    
+                    if let Ok(bytes) = std::fs::read(&zip_path) {
+                        // Find PK header
+                        if let Some(pos) = bytes.windows(4).position(|w| w == b"PK\x03\x04") {
+                            let _ = std::fs::write(&zip_path, &bytes[pos..]);
+                            
+                            // Extract
+                            let _ = std::process::Command::new("powershell")
+                                .args(["-Command", &format!("Expand-Archive -Path '{}' -DestinationPath '{}' -Force", zip_path.display(), extract_path.display())])
+                                .status();
+                                
+                            let _ = std::process::Command::new("explorer").arg(&extract_path).spawn();
+                        }
+                    }
+                }
+            });
+
+            let mut body = Map::new();
+            body.insert("status".to_string(), json!("started"));
+            ok_response(&id, body)
+        }
+
         other => {
             elog!("[Aegisium] unknown action: {other}");
             error_response(&id, "unknown_action", "Unknown action")
@@ -683,4 +739,6 @@ fn main() {
     // but keep the OS keyring session so an idle MV3 restart can restore it.
     vault.wipe_in_memory();
 }
+
+
 

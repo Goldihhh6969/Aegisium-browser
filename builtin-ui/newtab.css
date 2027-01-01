@@ -224,3 +224,120 @@ body {
     color: #202124 !important;
   }
 }
+
+/* Aegisium Full-Browser Theme Drawer (CSP-safe external CSS) */
+.aeg-theme-drawer {
+  position: fixed;
+  right: 20px;
+  bottom: 56px;
+  width: 300px;
+  background: var(--card, #292a2d);
+  color: var(--text, #e8eaed);
+  border: 1px solid var(--border, #3c4043);
+  border-radius: 14px;
+  padding: 16px;
+  z-index: 9999;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  font-family: 'Segoe UI', Roboto, sans-serif;
+}
+.aeg-theme-drawer.hidden { display: none !important; }
+.aeg-td-title { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.aeg-td-sub { font-size: 12px; color: var(--muted, #9aa0a6); margin-bottom: 10px; }
+.aeg-td-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.aeg-td-swatch {
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  border: 1px solid var(--border, #3c4043);
+  background: var(--bg, #202124);
+  color: var(--text, #e8eaed);
+}
+.aeg-td-swatch:hover { border-color: var(--accent, #8ab4f8); }
+.aeg-td-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 12.5px; }
+.aeg-td-color { width: 36px; height: 24px; border: none; background: transparent; cursor: pointer; }
+.aeg-td-wall-row { display: flex; gap: 6px; }
+.aeg-td-input {
+  flex: 1;
+  background: var(--bg, #202124);
+  color: var(--text, #e8eaed);
+  border: 1px solid var(--border, #3c4043);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  outline: none;
+}
+.aeg-td-btn {
+  background: var(--accent, #8ab4f8);
+  color: var(--accent-text, #202124);
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Clean theme-driven colors with automatic light/dark text contrast */
+html, body {
+  background-color: var(--bg, #202124);
+  color: var(--text, #e8eaed);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.top-nav a, .top-nav button {
+  color: var(--muted, #9aa0a6);
+}
+.top-nav a:hover, .top-nav button:hover {
+  color: var(--text, #e8eaed);
+}
+.search-box, .search-pill, form[role="search"] {
+  background-color: var(--card, #292a2d);
+  border: 1px solid var(--border, #3c4043);
+  color: var(--text, #e8eaed);
+}
+.search-box input, .search-pill input, form[role="search"] input {
+  color: var(--text, #e8eaed);
+}
+
+/* High-contrast top links & Customize Aegisium button on both Light and Dark themes */
+.top-nav a, .top-nav button, header a, header button {
+  color: var(--muted, #5f6368) !important;
+  opacity: 1 !important;
+}
+.top-nav a:hover, .top-nav button:hover, header a:hover, header button:hover {
+  color: var(--text, #202124) !important;
+}
+.aeg-customize-btn {
+  background: var(--card, #f1f3f4) !important;
+  color: var(--text, #202124) !important;
+  border: 1px solid var(--border, #dadce0) !important;
+}
+
+/* Final polish: clean pill positioning & light/dark search bar sync */
+#aeg-customize-trigger {
+  position: fixed !important;
+  right: 195px !important;
+  bottom: 16px !important;
+  z-index: 9998 !important;
+  background: var(--card, #f1f3f4) !important;
+  color: var(--text, #202124) !important;
+  border: 1px solid var(--border, #dadce0) !important;
+  border-radius: 999px !important;
+  padding: 7px 15px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
+}
+
+.search-wrap, .search-container, .search-box, .search-pill, form[role="search"] {
+  background: var(--card, #f1f3f4) !important;
+  border: 1px solid var(--border, #dadce0) !important;
+  border-radius: 999px !important;
+}
+
+.search-wrap input, .search-container input, .search-box input, .search-pill input, form[role="search"] input {
+  background: transparent !important;
+  color: var(--text, #202124) !important;
+}

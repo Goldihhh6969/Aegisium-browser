@@ -14,7 +14,7 @@ if (chrome.sidePanel && typeof chrome.sidePanel.setPanelBehavior === 'function')
   });
 }
 
-chrome.commands.onCommand.addListener((command) => {
+chrome.commands?.onCommand?.addListener((command) => {
   if (command !== 'open-Aegisium-side-panel' || !chrome.sidePanel) return;
   chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tabs) => {
     const tab = Array.isArray(tabs) ? tabs[0] : null;
@@ -1370,7 +1370,6 @@ async function handleSyncBookmarks(sender) {
     failed,
   };
 }
-
 async function handleSaveSettings(message, sender) {
   if (!isExtensionPage(sender)) return { ok: false, code: 'forbidden', error: 'Only Aegisium settings pages can change extension settings.' };
   const incoming = message && message.settings && typeof message.settings === 'object' ? message.settings : {};
@@ -1564,3 +1563,327 @@ if (chrome.omnibox) {
     else chrome.tabs.create({ url: target });
   });
 }
+
+// Redirect initial startup tab to Aegisium's custom New Tab once extension mounts
+chrome.runtime.onStartup.addListener(() => {
+  chrome.tabs.query({ url: ["chrome://newtab/*", "chrome://new-tab-page/*"] }, (tabs) => {
+    for (const tab of tabs) {
+      chrome.tabs.update(tab.id, { url: chrome.runtime.getURL("newtab.html") });
+    }
+  });
+});
+
+
+// Clean Aegisium sidebar link via chrome.tabs.update (zero settings-router conflict)
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (msg?.type === "AEGISIUM_OPEN_SETTINGS" && sender.tab?.id) {
+    chrome.tabs.update(sender.tab.id, { url: chrome.runtime.getURL("options.html") });
+  }
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.status !== "complete" || !tab.url || !tab.url.startsWith("chrome://settings")) return;
+
+  chrome.scripting.executeScript({
+    target: { tabId },
+    func: () => {
+      function mountAegisiumLink() {
+        const ui = document.querySelector("settings-ui");
+        const mRoot = ui?.shadowRoot?.querySelector("settings-menu")?.shadowRoot;
+        if (!mRoot || mRoot.querySelector("#aeg-sidebar-item")) return;
+
+        const privacyLink = mRoot.querySelector("a[href*='privacy']");
+        const container = privacyLink?.parentElement;
+        if (!container) return;
+
+        const item = document.createElement("a");
+        item.id = "aeg-sidebar-item";
+        item.href = "#aegisium";
+        item.className = privacyLink.className;
+        item.style.cssText = "display:flex;align-items:center;gap:16px;cursor:pointer;text-decoration:none;";
+        item.innerHTML = `
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;">
+            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+          <span>Aegisium</span>
+        `;
+        item.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          chrome.runtime.sendMessage({ type: "AEGISIUM_OPEN_SETTINGS" });
+        };
+
+        container.insertBefore(item, privacyLink.nextSibling);
+      }
+
+      mountAegisiumLink();
+      setInterval(mountAegisiumLink, 500);
+    }
+  }).catch(() => {});
+});
+
+// Redirect typed aegisium://vault or aegisium://settings searches straight to Aegisium Safety & Passwords
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (!tab.url) return;
+  if (/aegisium(%3A|:)\/\/(vault|settings|passwords)/i.test(tab.url)) {
+    chrome.tabs.update(tabId, { url: chrome.runtime.getURL("options.html") });
+  }
+});
+
+// Dynamic User-Agent & Client Hints switcher (Chrome / Firefox / Edge)
+const UA_MAP = {
+  chrome: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  firefox: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:136.0) Gecko/20100101 Firefox/136.0",
+  edge: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0"
+};
+
+function applyUaProfile(profile) {
+  const ua = UA_MAP[profile] || UA_MAP.chrome;
+  const reqHeaders = [{ header: "User-Agent", operation: "set", value: ua }];
+  if (profile === "firefox") {
+    reqHeaders.push({ header: "Sec-CH-UA", operation: "remove" });
+    reqHeaders.push({ header: "Sec-CH-UA-Mobile", operation: "remove" });
+    reqHeaders.push({ header: "Sec-CH-UA-Platform", operation: "remove" });
+  }
+  if (chrome.declarativeNetRequest && chrome.declarativeNetRequest.updateDynamicRules) {
+    chrome.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: [9001],
+      addRules: profile === "chrome" ? [] : [{
+        id: 9001,
+        priority: 1,
+        action: { type: "modifyHeaders", requestHeaders: reqHeaders },
+        condition: { urlFilter: "*", resourceTypes: ["main_frame", "sub_frame", "xmlhttprequest", "script", "image", "other"] }
+      }]
+    }).catch(() => {});
+  }
+}
+
+chrome.storage.local.get(["uaProfile"], (res) => applyUaProfile((res && res.uaProfile) || "chrome"));
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg && msg.type === "AEGISIUM_SET_UA") applyUaProfile(msg.profile);
+});
+
+if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+}
+
+
+
+// Smart Malware-Only Shield + Redirect dead *.9oo91e.qjz9zk theme links to Aegisium Theme Customizer
+const MALWARE_DOMAINS = [
+  "https://appspot.com",
+  "malware.testing.google.test",
+  "ianfette.org",
+  "navsmart.info",
+  "get-flash-player-update.com"
+];
+
+chrome.webNavigation?.onBeforeNavigate?.addListener((details) => {
+  if (details.frameId !== 0 || !details.url) return;
+  try {
+    const u = new URL(details.url);
+    // Redirect Ungoogled-Chromium's dead *.9oo91e.qjz9zk theme store links straight to Aegisium's built-in Theme Customizer
+        if (u.hostname.endsWith(".9oo91e.qjz9zk")) {
+      const sub = u.hostname.replace(".9oo91e.qjz9zk", "");
+      const realHost = sub === "chromewebstore" ? "chromewebstore.google.com" : `${sub}.google.com`;
+      chrome.tabs.update(details.tabId, { url: `https://${realHost}${u.pathname}${u.search}` });
+      return;
+    }
+
+    // Block only verified malware/phishing domains and explain WHY
+    const hit = MALWARE_DOMAINS.find((bad) => u.hostname === bad || u.hostname.endsWith("." + bad));
+    if (hit) {
+      const warnUrl = chrome.runtime.getURL("blocked.html") +
+        `?site=${encodeURIComponent(u.hostname)}&reason=${encodeURIComponent("Listed on Aegisium's verified malware and phishing threat feed.")}`;
+      chrome.tabs.update(details.tabId, { url: warnUrl });
+    }
+  } catch (_) {}
+});
+
+
+
+
+
+// Built-in Zero-Overhead Network Ad & Tracker Blocker (declarativeNetRequest)
+(function initNetworkAdBlocker() {
+  if (!chrome.declarativeNetRequest || !chrome.declarativeNetRequest.updateDynamicRules) return;
+  const adDomains = [
+    "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+    "google-analytics.com", "googletagmanager.com", "adnxs.com",
+    "criteo.com", "taboola.com", "outbrain.com", "amazon-adsystem.com",
+    "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com",
+    "scorecardresearch.com", "zedo.com", "adroll.com", "moatads.com"
+  ];
+  const rules = adDomains.map((dom, idx) => ({
+    id: 5000 + idx,
+    priority: 2,
+    action: { type: "block" },
+    condition: {
+      requestDomains: [dom],
+      resourceTypes: ["script", "image", "sub_frame", "xmlhttprequest", "ping", "other"]
+    }
+  }));
+  const removeIds = rules.map((r) => r.id);
+  chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: removeIds, addRules: rules }).catch(() => {});
+})();
+
+
+// Spoof official Google Chrome brands on Chrome Web Store so "Add to Chrome" is always enabled + block https://google.com promo iframe
+if (chrome.declarativeNetRequest && chrome.declarativeNetRequest.updateDynamicRules) {
+  chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: [5099],
+    addRules: [{
+      id: 5099,
+      priority: 3,
+      action: { type: "block" },
+      condition: {
+        requestDomains: ["ogs.google.com"],
+        resourceTypes: ["sub_frame", "script", "xmlhttprequest"]
+      }
+    }]
+  }).catch(() => {});
+}
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.status !== "loading" || !tab.url || !tab.url.includes("chromewebstore.google.com")) return;
+  chrome.scripting.executeScript({
+    target: { tabId },
+    world: "MAIN",
+    injectImmediately: true,
+    func: () => {
+      const fakeBrands = [
+        { brand: "Chromium", version: "159" },
+        { brand: "Google Chrome", version: "159" },
+        { brand: "Not?A_Brand", version: "99" }
+      ];
+      Object.defineProperty(navigator, "userAgentData", {
+        get: () => ({
+          brands: fakeBrands,
+          mobile: false,
+          platform: "Windows",
+          getHighEntropyValues: async (hints) => ({
+            brands: fakeBrands,
+            fullVersionList: fakeBrands.map((b) => ({ brand: b.brand, version: "159.0.0.0" })),
+            mobile: false,
+            platform: "Windows",
+            platformVersion: "15.0.0",
+            architecture: "x86",
+            bitness: "64",
+            model: "",
+            uaFullVersion: "159.0.0.0"
+          }),
+          toJSON() { return { brands: fakeBrands, mobile: false, platform: "Windows" }; }
+        })
+      });
+    }
+  }).catch(() => {});
+});
+
+
+// Inject Google Chrome brand BEFORE page scripts run (document_start) + set Sec-CH-UA header on Web Store
+if (chrome.declarativeNetRequest && chrome.declarativeNetRequest.updateDynamicRules) {
+  chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: [5098],
+    addRules: [{
+      id: 5098,
+      priority: 3,
+      action: {
+        type: "modifyHeaders",
+        requestHeaders: [
+          { header: "Sec-CH-UA", operation: "set", value: '"Google Chrome";v="159", "Chromium";v="159", "Not?A_Brand";v="99"' }
+        ]
+      },
+      condition: {
+        requestDomains: ["chromewebstore.google.com"],
+        resourceTypes: ["main_frame", "sub_frame", "xmlhttprequest", "script"]
+      }
+    }]
+  }).catch(() => {});
+}
+
+if (chrome.scripting && chrome.scripting.registerContentScripts) {
+  chrome.scripting.unregisterContentScripts({ ids: ["aeg-cws-brand"] }).catch(() => {}).finally(() => {
+    chrome.scripting.registerContentScripts([{
+      id: "aeg-cws-brand",
+      matches: ["*://chromewebstore.google.com/*"],
+      runAt: "document_start",
+      world: "MAIN",
+      js: ["cws-spoof.js"]
+    }]).catch(() => {});
+  });
+}
+
+
+
+// Deep recursive Shadow DOM injector for chrome://settings/appearance ("Website color mode")
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.status !== "complete" || !tab.url || !tab.url.startsWith("chrome://settings")) return;
+
+  chrome.scripting.executeScript({
+    target: { tabId },
+    func: () => {
+      function deepQuery(root, selector) {
+        if (!root) return null;
+        const direct = root.querySelector(selector);
+        if (direct) return direct;
+        for (const el of root.querySelectorAll("*")) {
+          if (el.shadowRoot) {
+            const found = deepQuery(el.shadowRoot, selector);
+            if (found) return found;
+          }
+        }
+        return null;
+      }
+
+      function mountAppearanceRow() {
+        if (!location.pathname.includes("appearance")) return;
+        const appHost = deepQuery(document, "settings-appearance-page");
+        const appRoot = appHost?.shadowRoot;
+        if (!appRoot || appRoot.querySelector("#aeg-web-mode-row")) return;
+
+        // Attach right after the Mode dropdown or at the end of the appearance card
+        const card = appRoot.querySelector(".cr-row")?.parentElement || appRoot;
+        const row = document.createElement("div");
+        row.id = "aeg-web-mode-row";
+        row.className = "cr-row";
+        row.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-top:1px solid var(--cr-separator-color, rgba(128,128,128,0.2));";
+        row.innerHTML = `
+          <div style="flex:1;padding-right:16px;">
+            <div style="font-size:13px;font-weight:500;">Website color mode</div>
+            <div style="font-size:12px;opacity:0.72;">Force dark or light theme across all websites while keeping images natural</div>
+          </div>
+          <select id="aeg-web-mode-select" class="md-select" style="min-width:175px;padding:6px 10px;border-radius:6px;">
+            <option value="auto">Default (Site choice)</option>
+            <option value="dark">Force Dark on Websites</option>
+            <option value="light">Force Light on Websites</option>
+          </select>
+        `;
+
+        card.appendChild(row);
+        const sel = row.querySelector("#aeg-web-mode-select");
+        chrome.storage.local.get(["aegWebColorMode"], (res) => {
+          if (res && res.aegWebColorMode) sel.value = res.aegWebColorMode;
+        });
+        sel.addEventListener("change", () => {
+          chrome.storage.local.set({ aegWebColorMode: sel.value });
+        });
+      }
+
+      mountAppearanceRow();
+      setInterval(mountAppearanceRow, 400);
+    }
+  }).catch(() => {});
+});
+
+// Download & unpack Chrome Web Store extension via native host (zero browser .crx download block)
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg && msg.type === "AEGISIUM_DOWNLOAD_CRX" && /^[a-p]{32}$/.test(msg.itemId)) {
+    if (chrome.runtime && chrome.runtime.sendNativeMessage) {
+      chrome.runtime.sendNativeMessage("com.aegisium.vault", { cmd: "fetch_crx", itemId: msg.itemId }, () => {
+        void chrome.runtime.lastError;
+      });
+    }
+  }
+});
+

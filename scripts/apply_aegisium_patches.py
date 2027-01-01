@@ -100,3 +100,23 @@ if os.path.exists(clip_cc):
         code = code.replace(sig, sig + "\n" + guard, 1)
         with open(clip_cc, "w", encoding="utf-8") as f:
             f.write(code)
+
+# Place Side Panel button on the far left of ToolbarView (before Back button, matching Firefox)
+toolbar_cc = os.path.join(src_dir, "chrome", "browser", "ui", "views", "toolbar", "toolbar_view.cc")
+if os.path.exists(toolbar_cc):
+    with open(toolbar_cc, "r", encoding="utf-8") as f:
+        code = f.read()
+    if "back_ = AddChildView" in code and "side_panel_container_" in code:
+        code = code.replace("back_ = AddChildView", "if (side_panel_container_) AddChildView(std::move(side_panel_container_));\n  back_ = AddChildView")
+        with open(toolbar_cc, "w", encoding="utf-8") as f:
+            f.write(code)
+
+# Hide native SidePanel top title header for sleek Firefox-style rail layout
+sp_coord = os.path.join(src_dir, "chrome", "browser", "ui", "views", "side_panel", "side_panel_coordinator.cc")
+if os.path.exists(sp_coord):
+    with open(sp_coord, "r", encoding="utf-8") as f:
+        code = f.read()
+    if "CreateHeader()" in code:
+        code = code.replace("header->SetVisible(true);", "header->SetVisible(false);")
+        with open(sp_coord, "w", encoding="utf-8") as f:
+            f.write(code)

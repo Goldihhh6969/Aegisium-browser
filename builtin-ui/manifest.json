@@ -1,5 +1,6 @@
 ﻿{
     "manifest_version":  3,
+    "key": "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDXj6NzJLqNzpoXX9Jp8/QaNhWiMb0CrdqXVlUc7tiJ4DkVm2hWF5opHdI8sJ/kFfJfbW7WBQa6tg1cCLct9vBZfJGoMzV8XvxNKqSiETmVMdLyTrrj2b83SY8v5W45P0UrAmGeWxy5UQGoL+7Jul270X62tgxhu0cGMb/YuBj/vQIDAQAB",
     "name":  "Aegisium",
     "version":  "0.1.0",
     "description":  "Local encrypted credential vault with exact-domain autofill, typosquat warnings, and a ClickFix/FileFix clipboard guard.",
@@ -11,32 +12,31 @@
                         "declarativeNetRequest",
                         "bookmarks",
                         "sidePanel",
-                        "history"
+                        "history",
+                        "tabs",
+                        "cookies",
+                        "webNavigation",
+                        "downloads"
                     ],
     "host_permissions":  [
-                             "\u003call_urls\u003e"
+                             "\u003call_urls\u003e",
+                             "chrome://settings/*"
                          ],
     "background":  {
                        "service_worker":  "background.js"
                    },
     "action":  {
-                   "default_title":  "Aegisium"
+                   "default_icon":  {
+                                        "16":  "sidebar-icon.png",
+                                        "32":  "sidebar-icon.png",
+                                        "48":  "sidebar-icon.png"
+                                    },
+                   "default_title":  "Toggle Aegisium Sidebar"
                },
-    "side_panel":  {
-                       "default_path":  "popup.html"
-                   },
     "options_ui":  {
                        "page":  "options.html",
                        "open_in_tab":  true
                    },
-    "commands":  {
-                     "open-Aegisium-side-panel":  {
-                                                      "suggested_key":  {
-                                                                            "default":  "Alt+C"
-                                                                        },
-                                                      "description":  "Open the Aegisium side panel"
-                                                  }
-                 },
     "content_scripts":  [
                             {
                                 "matches":  [
@@ -67,6 +67,21 @@
     "omnibox":  {
                     "keyword":  "a"
                 },
+    "web_accessible_resources":  [
+                                     {
+                                         "resources":  [
+                                                           "newtab.html",
+                                                           "options.html",
+                                                           "popup.html"
+                                                       ],
+                                         "matches":  [
+                                                         "\u003call_urls\u003e"
+                                                     ]
+                                     }
+                                 ],
+    "side_panel":  {
+                       "default_path":  "sidepanel.html"
+                   },
     "chrome_url_overrides":  {
                                  "newtab":  "newtab.html"
                              }

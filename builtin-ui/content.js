@@ -1954,3 +1954,221 @@ const Aegisium_IS_SECURE =
 
 
 
+
+
+
+// Aegisium Smart Overview: Live Weather + Instant Knowledge + Optional Ollama/OpenRouter AI
+(function () {
+  if (!location.hostname.includes("duckduckgo.com")) return;
+  const q = (new URLSearchParams(location.search).get("q") || "").trim();
+  if (!q || document.getElementById("aegisium-ai-overview")) return;
+
+  const host = document.querySelector("#links_wrapper, .results--main, #react-layout main");
+  if (!host) return;
+
+  function renderOverviewCard(badgeText, text, sourceLabel, sourceUrl) {
+    if (!text || document.getElementById("aegisium-ai-overview")) return;
+    const card = document.createElement("div");
+    card.id = "aegisium-ai-overview";
+    card.style.cssText = [
+      "margin:12px 0 18px", "padding:16px 20px", "border-radius:14px",
+      "background:linear-gradient(135deg, rgba(138,180,248,0.13), rgba(48,49,52,0.94))",
+      "border:1px solid rgba(138,180,248,0.35)", "color:#e8eaed",
+      "font-family:'Segoe UI',Roboto,sans-serif", "line-height:1.55"
+    ].join(";");
+
+    const header = document.createElement("div");
+    header.style.cssText = "display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#8ab4f8;margin-bottom:8px;";
+    header.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/><path d="M9 12l2 2 4-4"/></svg><span>${badgeText}</span>`;
+
+    const body = document.createElement("div");
+    body.style.cssText = "font-size:14px;color:#e8eaed;white-space:pre-line;";
+    body.textContent = text;
+
+    card.append(header, body);
+    if (sourceUrl) {
+      const src = document.createElement("a");
+      src.href = sourceUrl;
+      src.textContent = "Source: " + (sourceLabel || "Reference");
+      src.style.cssText = "display:inline-block;margin-top:8px;font-size:12px;color:#8ab4f8;text-decoration:none;";
+      card.appendChild(src);
+    }
+    host.prepend(card);
+  }
+
+  // 1. Live Weather Detection (Zero-Key Open-Meteo Geocoding + Forecast)
+  const weatherMatch = q.match(/^(?:weather|forecast|temperature)(?:\s+(?:in|for|at)\s+(.+))?$/i);
+  if (weatherMatch) {
+    const city = (weatherMatch[1] || "Iasi").trim();
+    const geoUrl = "https://geocoding-api." + "https://open-meteo.com" + encodeURIComponent(city) + "&count=1";
+    fetch(geoUrl).then((r) => r.json()).then((g) => {
+      const loc = g.results?.[0];
+      if (!loc) return;
+      const wUrl = `https://open-meteo.com{loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,apparent_temperature,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+      return fetch(wUrl).then((r) => r.json()).then((w) => {
+        const cur = w.current;
+        const hi = w.daily?.temperature_2m_max?.[0];
+        const lo = w.daily?.temperature_2m_min?.[0];
+        if (!cur) return;
+        const summary = `${loc.name}, ${loc.country}: ${cur.temperature_2m}°C (feels like ${cur.apparent_temperature}°C)\nWind: ${cur.wind_speed_10m} km/h  •  Today's Range: ${lo}°C to ${hi}°C`;
+        renderOverviewCard("Aegisium Live Weather", summary, "Open-Meteo", "https://open-meteo.com");
+      });
+    }).catch(() => {});
+    return;
+  }
+
+  // 2. Instant Knowledge (DuckDuckGo Instant Answer + Wikipedia REST Fallback)
+  const ddgApi = "https://api." + "https://duckduckgo.com" + encodeURIComponent(q) + "&format=json&no_html=1&skip_disambig=1";
+  fetch(ddgApi).then((r) => r.json()).then((data) => {
+    const summary = data.AbstractText || data.Answer;
+    if (summary) {
+      renderOverviewCard("Aegisium Overview", summary, data.AbstractSource || "DuckDuckGo", data.AbstractURL);
+      return;
+    }
+    const cleanTopic = q.replace(/^(what is|who is|define|explain)\s+/i, "").trim();
+    const wikiUrl = "https://wikipedia.org" + encodeURIComponent(cleanTopic);
+    return fetch(wikiUrl).then((r) => r.ok ? r.json() : null).then((w) => {
+      if (w?.extract && w.type !== "disambiguation") {
+        renderOverviewCard("Aegisium Overview", w.extract, "Wikipedia", w.content_urls?.desktop?.page);
+      }
+    });
+  }).catch(() => {});
+})();
+
+// Instant Cosmetic Ad & Browser Promo Blocker (zero-CPU MutationObserver, protects "Add to Chrome")
+(function initCosmeticBlocker() {
+  const AD_SELECTORS = [
+    "ins.adsbygoogle", "[id^='google_ads_']", "[data-ad-slot]", "[data-google-query-id]",
+    "ytd-ad-slot-renderer", "ytd-banner-promo-renderer", "ytd-statement-banner-renderer",
+    ".ad-container", ".advertisement", "[aria-label='Advertisement']"
+  ].join(",");
+
+  function cleanRoot(root) {
+    if (!root) return;
+    root.querySelectorAll(AD_SELECTORS).forEach((el) => el.style.setProperty("display", "none", "important"));
+
+    if (/(^|\.)(google|youtube)\./i.test(location.hostname)) {
+      root.querySelectorAll("button, a, [role='button']").forEach((el) => {
+        const label = (el.textContent || "").trim();
+        if (/add to chrome|remove from chrome/i.test(label)) return;
+        const isPromoBtn = /^(get chrome|download chrome|switch to chrome|don't use chrome)$/i.test(label);
+        const isPromoLink = el.tagName === "A" && /google\.com\/chrome|chrome\/browser/i.test(el.href || "");
+        if (!isPromoBtn && !isPromoLink) return;
+
+        let card = el;
+        while (card.parentElement && card.parentElement !== document.body && card.parentElement.innerText && card.parentElement.innerText.length < 480) {
+          card = card.parentElement;
+        }
+        if (card && card !== document.body) card.style.setProperty("display", "none", "important");
+      });
+    }
+
+    root.querySelectorAll("*").forEach((host) => {
+      if (host.shadowRoot) cleanRoot(host.shadowRoot);
+    });
+  }
+
+  let scheduled = false;
+  const scheduleClean = () => {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => { scheduled = false; cleanRoot(document); });
+  };
+
+  cleanRoot(document);
+  new MutationObserver(scheduleClean).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
+// Enable 1-click theme & extension installation on Chrome Web Store in Ungoogled-Chromium
+(function initAegisiumWebStoreInstaller() {
+  if (!location.hostname.startsWith("chromewebstore.")) return;
+
+  function patchInstallButton() {
+    const match = location.pathname.match(/\/([a-p]{32})(?:\/|$)/);
+    if (!match) return;
+    const itemId = match[1];
+
+    document.querySelectorAll("button").forEach((btn) => {
+      const txt = (btn.textContent || "").trim();
+      if (/^add to chrome$/i.test(txt) && !btn.dataset.aegPatched) {
+        btn.dataset.aegPatched = "1";
+        btn.disabled = false;
+        btn.removeAttribute("disabled");
+        btn.style.cssText = "background:#8ab4f8 !important;color:#202124 !important;cursor:pointer !important;opacity:1 !important;";
+        btn.textContent = "Install in Aegisium";
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          try { chrome.runtime.sendMessage({ type: "AEGISIUM_DOWNLOAD_CRX", itemId }); } catch (_) { location.reload(); }
+        }, true);
+      }
+    });
+  }
+
+  patchInstallButton();
+  new MutationObserver(patchInstallButton).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
+// Built-in Force Dark / Force Light Mode (clean color-scheme + high-contrast surface override, never washes out text)
+(function initWebsiteForceTheme() {
+  if (window.top !== window.self) return;
+
+  function applyWebMode(mode) {
+    let styleEl = document.getElementById("aeg-force-web-theme");
+    if (!mode || mode === "auto") {
+      document.documentElement.style.colorScheme = "";
+      if (styleEl) styleEl.remove();
+      return;
+    }
+
+    document.documentElement.style.colorScheme = mode;
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = "aeg-force-web-theme";
+      (document.head || document.documentElement).appendChild(styleEl);
+    }
+
+        if (mode === "dark") {
+      styleEl.textContent = `
+        :root { color-scheme: dark !important; }
+        html, body { background-color: #18191c !important; color: #e8eaed !important; }
+        body *:not(img):not(video):not(svg):not(path):not(canvas) {
+          color: #e8eaed !important;
+          border-color: #3c4043 !important;
+        }
+        body *:not(img):not(video):not(svg):not(path):not(canvas):not(button):not([role="button"]):not(input) {
+          background-color: transparent !important;
+        }
+        a[role="tab"], a[class*="chip"], a[class*="tag"], button:not(#aeg-customize-trigger) {
+          background-color: #292a2d !important;
+          color: #e8eaed !important;
+        }
+        a { color: #8ab4f8 !important; }
+      `;
+    } else if (mode === "light") {
+      styleEl.textContent = `
+        :root { color-scheme: light !important; }
+        html, body { background-color: #ffffff !important; color: #202124 !important; }
+        body *:not(img):not(video):not(svg):not(path):not(canvas) {
+          color: #202124 !important;
+          border-color: #dadce0 !important;
+        }
+        body *:not(img):not(video):not(svg):not(path):not(canvas):not(button):not([role="button"]):not(input) {
+          background-color: transparent !important;
+        }
+        a[role="tab"], a[class*="chip"], a[class*="tag"], button:not(#aeg-customize-trigger) {
+          background-color: #f1f3f4 !important;
+          color: #202124 !important;
+        }
+        a { color: #1a73e8 !important; }
+      `;
+    }
+  }
+
+  const refresh = () => chrome.storage.local.get(["aegWebColorMode"], (res) => applyWebMode((res && res.aegWebColorMode) || "auto"));
+  refresh();
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.aegWebColorMode) applyWebMode(changes.aegWebColorMode.newValue);
+  });
+})();
+

@@ -1,4 +1,135 @@
-﻿'use strict';
+﻿
+// Global Aegisium Full-Browser Theme Engine (syncs New Tab, Sidebar, and Password Manager)
+const AEGISIUM_THEMES = {
+  obsidian: { name: "Obsidian Dark", bg: "#202124", card: "#292a2d", rail: "#171717", border: "#3c4043", text: "#e8eaed", muted: "#9aa0a6", accent: "#8ab4f8", accentText: "#202124" },
+  midnight: { name: "Midnight Blue", bg: "#0f172a", card: "#1e293b", rail: "#090d16", border: "#334155", text: "#f1f5f9", muted: "#94a3b8", accent: "#38bdf8", accentText: "#0f172a" },
+  emerald:  { name: "Emerald Slate", bg: "#111c18", card: "#1a2b25", rail: "#0b1310", border: "#2c443b", text: "#ecfdf5", muted: "#86efac", accent: "#34d399", accentText: "#064e3b" },
+  crimson:  { name: "Crimson Velvet", bg: "#1c1215", card: "#2b1b20", rail: "#120b0d", border: "#472c34", text: "#fff1f2", muted: "#fda4af", accent: "#fb7185", accentText: "#1c1215" },
+  light:    { name: "Clean Light",   bg: "#f8f9fa", card: "#ffffff", rail: "#f1f3f4", border: "#dadce0", text: "#202124", muted: "#5f6368", accent: "#1a73e8", accentText: "#ffffff" }
+};
+
+function isLightHex(hex) {
+  const clean = (hex || "").replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 155;
+}
+
+function applyAegisiumTheme(themeId, customAccent, customWallpaper) {
+  const t = AEGISIUM_THEMES[themeId] || AEGISIUM_THEMES.obsidian;
+  const accent = customAccent || t.accent;
+  const light = isLightHex(t.bg);
+  const textCol = light ? "#202124" : "#e8eaed";
+  const mutedCol = light ? "#5f6368" : "#9aa0a6";
+  const accentTextCol = isLightHex(accent) ? "#202124" : "#ffffff";
+
+  const r = document.documentElement.style;
+  r.setProperty("--bg", t.bg);
+  r.setProperty("--card", t.card);
+  r.setProperty("--rail", t.rail);
+  r.setProperty("--border", t.border);
+  r.setProperty("--text", textCol);
+  r.setProperty("--muted", mutedCol);
+  r.setProperty("--accent", accent);
+  r.setProperty("--accent-text", accentTextCol);
+
+  if (document.body) {
+    document.body.style.backgroundColor = t.bg;
+    document.body.style.color = textCol;
+    if (customWallpaper) {
+      document.body.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)), url("${customWallpaper}")`;
+      document.body.style.backgroundSize = "cover";
+      document.body.style.backgroundPosition = "center";
+      r.setProperty("--text", "#ffffff");
+      r.setProperty("--muted", "#e8eaed");
+    } else {
+      document.body.style.backgroundImage = "none";
+    }
+  }
+}
+
+if (typeof chrome !== "undefined" && chrome.storage) {
+  chrome.storage.local.get(["aegThemeId", "aegCustomAccent", "aegWallpaper"], (res) => {
+    applyAegisiumTheme(res?.aegThemeId || "light", res?.aegCustomAccent || "", res?.aegWallpaper || "");
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && (changes.aegThemeId || changes.aegCustomAccent || changes.aegWallpaper)) {
+      chrome.storage.local.get(["aegThemeId", "aegCustomAccent", "aegWallpaper"], (res) => {
+        applyAegisiumTheme(res?.aegThemeId || "light", res?.aegCustomAccent || "", res?.aegWallpaper || "");
+      });
+    }
+  });
+}
+// Replace "Customize Chromium" button with CSP-safe "Customize Aegisium" Theme Drawer
+(function initAegisiumCustomizer() {
+  const btn = document.getElementById("aeg-customize-trigger");
+  if (!btn) return;
+  btn.textContent = "Customize Aegisium";
+
+  const drawer = document.createElement("div");
+  drawer.id = "aeg-theme-drawer";
+  drawer.className = "aeg-theme-drawer hidden";
+  drawer.innerHTML = `
+    <div class="aeg-td-title">Customize Aegisium</div>
+    <div class="aeg-td-sub">Syncs across New Tab, Sidebar &amp; Vault</div>
+    <div id="aeg-theme-swatches" class="aeg-td-grid"></div>
+    <div class="aeg-td-row">
+      <span>Custom Accent</span>
+      <input type="color" id="aeg-accent-picker" class="aeg-td-color" value="#8ab4f8">
+    </div>
+        <div class="aeg-td-row">
+      <span>Website Color Mode</span>
+      <select id="aeg-drawer-webmode" class="aeg-td-input">
+        <option value="auto">Site Default</option>
+        <option value="dark">Force Dark</option>
+        <option value="light">Force Light</option>
+      </select>
+    </div>
+    <div class="aeg-td-sub">Wallpaper Image URL</div>
+    <div class="aeg-td-wall-row">
+      <input type="text" id="aeg-wall-url" class="aeg-td-input" placeholder="https://...">
+      <button type="button" id="aeg-wall-save" class="aeg-td-btn">Set</button>
+    </div>
+  `;
+  document.body.appendChild(drawer);
+
+  const swatchBox = drawer.querySelector("#aeg-theme-swatches");
+  Object.entries(AEGISIUM_THEMES).forEach(([id, t]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "aeg-td-swatch";
+    b.textContent = t.name;
+    b.onclick = () => chrome.storage.local.set({ aegThemeId: id, aegCustomAccent: "" });
+    swatchBox.appendChild(b);
+  });
+
+  drawer.querySelector("#aeg-accent-picker").addEventListener("input", (e) => {
+    chrome.storage.local.set({ aegCustomAccent: e.target.value });
+  });
+
+  drawer.querySelector("#aeg-wall-save").addEventListener("click", () => {
+    chrome.storage.local.set({ aegWallpaper: drawer.querySelector("#aeg-wall-url").value.trim() });
+  });
+
+    const webModeSel = drawer.querySelector("#aeg-drawer-webmode");
+  if (webModeSel) {
+    chrome.storage.local.get(["aegWebColorMode"], (res) => { if (res && res.aegWebColorMode) webModeSel.value = res.aegWebColorMode; });
+    webModeSel.addEventListener("change", () => { chrome.storage.local.set({ aegWebColorMode: webModeSel.value }); });
+  }
+
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    drawer.classList.toggle("hidden");
+  });
+
+  if (new URLSearchParams(location.search).get("themes") === "1") {
+    drawer.classList.remove("hidden");
+  }
+})();
+'use strict';
 
 // Aegisium new-tab dashboard. Purely local: shortcuts live in
 // chrome.storage.local, theme comes from theme.js, and nothing is fetched.
@@ -158,6 +289,7 @@ function closeUnlockPopover() {
 }
 
 function renderVaultState() {
+  if (!el.vaultDot) return;
   const unlocked = Boolean(vaultState.ok && !vaultState.locked);
   el.vaultDot.className = `dot ${unlocked ? 'unlocked' : 'locked'}`;
   if (!vaultState.ok) {
@@ -241,6 +373,7 @@ async function handleUnlock() {
 // ---------------------------------------------------------------------------
 
 function renderIdentityChip(mode) {
+  if (!el.identityChip) return;
   const normalized = mode === 'firefox' ? 'firefox' : 'chrome';
   el.identityChip.hidden = false;
   el.identityChip.textContent = normalized === 'firefox' ? 'Firefox identity' : 'Google Chrome identity';
@@ -266,6 +399,7 @@ function shortcutInitial(title) {
 }
 
 function renderShortcuts() {
+  if (!el.shortcutGrid) return;
   el.shortcutGrid.textContent = '';
   const fragment = document.createDocumentFragment();
 
@@ -663,7 +797,7 @@ async function onSyncBookmarks() {
   setSyncMsg(`${summary}.`, failed > 0 ? 'error' : 'ok');
 }
 
-if (el.syncBookmarksBtn) el.syncBookmarksBtn.addEventListener('click', onSyncBookmarks);
+if (el.syncBookmarksBtn) el.syncBookmarksBtn?.addEventListener('click', onSyncBookmarks);
 
 function isEditableTarget(target) {
   if (!target || !(target instanceof Element)) return false;
@@ -677,10 +811,10 @@ function isEditableTarget(target) {
 // ---------------------------------------------------------------------------
 
 function bindEvents() {
-  el.vaultPill.addEventListener('click', handleVaultPillClick);
-  el.unlockBtn.addEventListener('click', handleUnlock);
-  el.closeUnlockBtn.addEventListener('click', closeUnlockPopover);
-  el.unlockPass.addEventListener('keydown', (event) => {
+  el.vaultPill?.addEventListener('click', handleVaultPillClick);
+  el.unlockBtn?.addEventListener('click', handleUnlock);
+  el.closeUnlockBtn?.addEventListener('click', closeUnlockPopover);
+  el.unlockPass?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
       handleUnlock();
@@ -691,21 +825,21 @@ function bindEvents() {
     }
   });
 
-  el.searchInput.addEventListener('input', renderSearch);
-  el.searchInput.addEventListener('keydown', handleSearchKeydown);
-  el.searchInput.addEventListener('focus', () => {
+  el.searchInput?.addEventListener('input', renderSearch);
+  el.searchInput?.addEventListener('keydown', handleSearchKeydown);
+  el.searchInput?.addEventListener('focus', () => {
     if (el.searchInput.value.trim()) renderSearch();
   });
 
-  el.shortcutForm.addEventListener('submit', handleShortcutSubmit);
-  el.cancelShortcutBtn.addEventListener('click', closeShortcutModal);
-  el.deleteShortcutBtn.addEventListener('click', handleShortcutDelete);
-  el.shortcutModal.addEventListener('mousedown', (event) => {
+  el.shortcutForm?.addEventListener('submit', handleShortcutSubmit);
+  el.cancelShortcutBtn?.addEventListener('click', closeShortcutModal);
+  el.deleteShortcutBtn?.addEventListener('click', handleShortcutDelete);
+  el.shortcutModal?.addEventListener('mousedown', (event) => {
     if (event.target === el.shortcutModal) closeShortcutModal();
   });
 
   document.addEventListener('click', (event) => {
-    if (el.unlockPopover.hidden) return;
+    if (!el.unlockPopover || el.unlockPopover.hidden) return;
     const target = event.target;
     if (target instanceof Node && !el.unlockPopover.contains(target) && !el.vaultPill.contains(target)) {
       closeUnlockPopover();
@@ -713,7 +847,7 @@ function bindEvents() {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (!el.shortcutModal.hidden) {
+    if (el.shortcutModal && !el.shortcutModal.hidden) {
       if (event.key === 'Escape') {
         event.preventDefault();
         closeShortcutModal();
@@ -765,7 +899,7 @@ function bindEvents() {
 }
 
 async function init() {
-  await THEME.initPageTheme(document);
+  if (window.THEME && THEME.initPageTheme) { await THEME.initPageTheme(document); }
   await Promise.all([initIdentityChip(), loadShortcuts()]);
   bindEvents();
   renderShortcuts();
@@ -1077,3 +1211,57 @@ if (document.readyState === 'loading') {
   }, true);
   document.addEventListener("click", (e) => { if (!wrapper.contains(e.target)) setOpenStyle(false); });
 })();
+
+// Wire top-right Vault, Bookmarks, and Add-ons pills via chrome.tabs API
+(function () {
+  document.querySelectorAll("a, button").forEach((el) => {
+    const label = (el.textContent || "").trim().toLowerCase();
+    if (label === "vault") {
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        chrome.runtime.openOptionsPage ? chrome.runtime.openOptionsPage() : chrome.tabs.create({ url: chrome.runtime.getURL("options.html") });
+      });
+    } else if (label === "bookmarks") {
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        chrome.tabs.create({ url: "chrome://bookmarks" });
+      });
+    } else if (label === "add-ons" || label === "addons" || label === "extensions") {
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        chrome.tabs.create({ url: "chrome://extensions" });
+      });
+    }
+  });
+})();
+
+// Cleanly hide top-left identity badge & Vault button without touching the Aegisium wordmark
+document.querySelectorAll("header span, header div, .top-bar span, .top-bar div, button").forEach((el) => {
+  const txt = (el.textContent || "").trim();
+  if (el.children.length === 0 && (txt === "Chrome" || txt === "Vault")) {
+    (el.closest("button, .pill, .chip") || el).style.display = "none";
+  }
+  if (/^Customize Chromium$/i.test(txt)) {
+    el.textContent = "Customize Aegisium";
+  }
+});
+
+
+
+
+
+// Sync with Chromium's Light / Dark toggle automatically unless user picked a custom theme
+if (window.matchMedia) {
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  const syncSystemScheme = () => {
+    chrome.storage.local.get(["aegThemeId", "aegCustomAccent", "aegWallpaper"], (res) => {
+      if (!res?.aegThemeId || res.aegThemeId === "obsidian" || res.aegThemeId === "light") {
+        const autoId = mq.matches ? "obsidian" : "light";
+        applyAegisiumTheme(autoId, res?.aegCustomAccent || "", res?.aegWallpaper || "");
+      }
+    });
+  };
+  mq.addEventListener("change", syncSystemScheme);
+  syncSystemScheme();
+}
+
