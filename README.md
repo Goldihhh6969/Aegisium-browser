@@ -1,6 +1,6 @@
-# Aegisium Browser
+﻿# Aegisium Browser
 
-**Aegisium** is a lightweight, privacy-hardened Windows Chromium fork designed to close the everyday security, authentication, and data-portability gaps of de-Googled browsers—without bloat, telemetry, or cloud lock-in.
+**Aegisium** is a lightweight, privacy-hardened Windows Chromium fork designed to close the everyday security, authentication, and data-portability gaps of de-Googled browsersâ€”without bloat, telemetry, or cloud lock-in.
 
 Built atop [`ungoogled-chromium`](https://github.com) with native C++ engine patches and an integrated **Rust** cryptographic vault host (`aegisium-host.exe`), Aegisium keeps all sensitive credentials, 2FA secrets, and browser migration tools encrypted locally on your machine.
 
@@ -16,7 +16,7 @@ Built atop [`ungoogled-chromium`](https://github.com) with native C++ engine pat
 ### 2. Local Rust Encrypted Vault (`aegisium-host.exe`)
 * **Modern Memory-Safe Cryptography:** Derived with **Argon2id** (`64 MiB` memory cost, `3` iterations) and encrypted at rest using **ChaCha20-Poly1305** inside a local SQLite database.
 * **Zero-Knowledge Memory Hygiene:** Master keys and decrypted secrets are wrapped in `Zeroizing` buffers and automatically wiped after a configurable inactivity timeout (default: `15 minutes`).
-* **Offline 2FA (TOTP) & Passkeys:** Built-in 6-digit RFC 6238 TOTP code generator and local P-256 ECDSA Passkey support—no phone app or cloud account required.
+* **Offline 2FA (TOTP) & Passkeys:** Built-in 6-digit RFC 6238 TOTP code generator and local P-256 ECDSA Passkey supportâ€”no phone app or cloud account required.
 * **Exact-Origin Autofill & Typosquat Protection:** Restricts credential filling strictly to exact HTTPS host matches and warns when visiting look-alike domains close to your saved logins.
 
 ### 3. Local Browser Migration & Web Compatibility
@@ -46,19 +46,32 @@ Because compiling Chromium from source requires significant disk space and RAM, 
 
 ```text
 Aegisium-browser/
-├── .github/workflows/
-│   └── build-aegisium.yml        # Automated Windows x64 cloud build pipeline
-├── branding/
-│   └── aegisium.ico              # Application & installer icon resources
-├── builtin-ui/                   # Built-in component UI (Settings, Vault drawer, New Tab, Shields)
-├── rust-vault/                   # Rust native host (Argon2id, ChaCha20-Poly1305, TOTP, Migrator)
-└── scripts/
-    └── apply_aegisium_patches.py # Applies C++ branding, Blink clipboard guard & Settings patches
+â”œâ”€â”€ .github/workflows/
+â”‚   â””â”€â”€ build-aegisium.yml        # Automated Windows x64 cloud build pipeline
+â”œâ”€â”€ branding/
+â”‚   â””â”€â”€ aegisium.ico              # Application & installer icon resources
+â”œâ”€â”€ builtin-ui/                   # Built-in component UI (Settings, Vault drawer, New Tab, Shields)
+â”œâ”€â”€ rust-vault/                   # Rust native host (Argon2id, ChaCha20-Poly1305, TOTP, Migrator)
+â””â”€â”€ scripts/
+    â””â”€â”€ apply_aegisium_patches.py # Applies C++ branding, Blink clipboard guard & Settings patches
 ```
 
 ---
+
+
+---
+
+## Troubleshooting & Engineering Notes
+
+Real-world Chromium quirks encountered and solved while building **Aegisium**:
+
+* **Blank Default New Tab or `ERR_BLOCKED_BY_CLIENT` on Launch:** Chromium 159 blocks direct command-line or `startup_urls` navigation to `chrome-extension://.../newtab.html` (`ERR_BLOCKED_BY_CLIENT`), while opening `chrome://newtab` before unpacked/component extensions finish mounting can briefly show the stock page. **Fix:** Keep **On startup** set to *Open the new tab page* and handle `chrome.runtime.onStartup` in `background.js` to redirect any initial `chrome://newtab/*` tab via `chrome.tabs.update`.
+* **Windows 11 Taskbar Icon Still Showing Default Chromium Emblem:** Setting an icon on a wrapper `.exe` only changes the shortcut icon; Chromium's `BrowserWindow` loads its runtime Taskbar and `Alt+Tab` icon from `IDR_MAINFRAME` inside `chrome.dll`. **Fix:** Stamp `aegisium.ico` directly onto both `chromite.exe` and `<version>\chrome.dll` using `rcedit-x64.exe` (or replace `chrome/app/theme/chromium/win/chromium.ico` before compiling).
+* **Binary-Patching Compressed `.pak` Files Breaks Startup:** Chromium's `.pak` archive entries use a custom 8-byte Brotli framing header; recompressing entries with standard Brotli tools causes immediate exit on startup. **Fix:** Apply string rebrands at the `.grd` source level (`chromium_strings.grd` and `generated_resources.grd`) prior to compilation.
+* **Microsoft Store (MSIX) Firefox Profile Detection:** Windows Store installs of Firefox store `places.sqlite` and `logins.json` inside `%LOCALAPPDATA%\Packages\Mozilla.Firefox_*\LocalCache\Roaming\Mozilla\Firefox\Profiles\` rather than `%APPDATA%\Mozilla\Firefox\Profiles\`. **Fix:** Scan both paths when importing local bookmarks and history.
 
 ## License
 
 * Chromium source modifications and build scripts follow the **BSD 3-Clause License**.
 * Original **Aegisium** Rust vault and component UI code are open-source under the **MIT License**.
+
