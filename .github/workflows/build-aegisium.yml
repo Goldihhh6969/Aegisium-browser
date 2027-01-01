@@ -29,7 +29,7 @@ jobs:
 
       - name: Clone ungoogled-chromium-windows
         run: |
-          git clone --recurse-submodules https://github.comungoogled-software/ungoogled-chromium-windows.git uc-win uc-win
+          git clone --recurse-submodules https://github.com/ungoogled-software/ungoogled-chromium-windows.git uc-win uc-win
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -64,5 +64,6 @@ jobs:
           path: |
             uc-win/build/Aegisium*.exe
             uc-win/build/Aegisium*.zip
+
 
 
